@@ -1,0 +1,208 @@
+<!DOCTYPE html>
+<html lang="de">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Pool-Verdunstungsrechner</title>
+<style>
+  :root {
+    --bg: #0a0e1a;
+    --panel: #121826;
+    --panel2: #1a2236;
+    --accent: #22d3ee;
+    --accent2: #38bdf8;
+    --text: #e2e8f0;
+    --muted: #94a3b8;
+    --ok: #34d399;
+    --warn: #fbbf24;
+    --border: #263248;
+  }
+  * { box-sizing: border-box; }
+  body {
+    margin: 0;
+    font-family: system-ui, -apple-system, "Segoe UI", Roboto, sans-serif;
+    background: radial-gradient(ellipse at top, #10192e 0%, var(--bg) 60%);
+    color: var(--text);
+    min-height: 100vh;
+    padding: 24px 16px 60px;
+  }
+  .wrap { max-width: 860px; margin: 0 auto; }
+  h1 {
+    font-size: 1.6rem;
+    margin: 0 0 4px;
+    background: linear-gradient(90deg, var(--accent), var(--accent2));
+    -webkit-background-clip: text;
+    background-clip: text;
+    color: transparent;
+  }
+  .sub { color: var(--muted); font-size: 0.9rem; margin-bottom: 24px; }
+  .card {
+    background: var(--panel);
+    border: 1px solid var(--border);
+    border-radius: 14px;
+    padding: 20px;
+    margin-bottom: 18px;
+  }
+  .grid { display: grid; grid-template-columns: 1fr 1fr; gap: 14px; }
+  @media (max-width: 560px) { .grid { grid-template-columns: 1fr; } }
+  label { display: block; font-size: 0.8rem; color: var(--muted); margin-bottom: 5px; }
+  input[type=text], input[type=number], input[type=date] {
+    width: 100%;
+    padding: 10px 12px;
+    background: var(--panel2);
+    border: 1px solid var(--border);
+    border-radius: 9px;
+    color: var(--text);
+    font-size: 0.95rem;
+  }
+  input:focus { outline: none; border-color: var(--accent); }
+  .row-check { display: flex; align-items: center; gap: 10px; margin-top: 8px; }
+  .row-check input { width: 18px; height: 18px; accent-color: var(--accent); }
+  .row-check label { margin: 0; color: var(--text); font-size: 0.9rem; }
+  button {
+    width: 100%;
+    padding: 13px;
+    margin-top: 16px;
+    background: linear-gradient(90deg, var(--accent), var(--accent2));
+    border: none;
+    border-radius: 10px;
+    color: #04121a;
+    font-weight: 700;
+    font-size: 1rem;
+    cursor: pointer;
+    transition: transform 0.08s, opacity 0.2s;
+  }
+  button:hover { opacity: 0.92; }
+  button:active { transform: scale(0.99); }
+  button:disabled { opacity: 0.5; cursor: wait; }
+  .geo-hint { font-size: 0.75rem; color: var(--muted); margin-top: 4px; }
+  #status { margin-top: 12px; font-size: 0.85rem; min-height: 20px; }
+  .err { color: #f87171; }
+  .ok { color: var(--ok); }
+  #results { display: none; }
+  .summary {
+    display: grid;
+    grid-template-columns: 1fr 1fr;
+    gap: 14px;
+    margin-bottom: 18px;
+  }
+  @media (max-width: 560px) { .summary { grid-template-columns: 1fr; } }
+  .stat {
+    background: var(--panel2);
+    border: 1px solid var(--border);
+    border-radius: 12px;
+    padding: 16px;
+    text-align: center;
+  }
+  .stat .big { font-size: 2rem; font-weight: 800; color: var(--accent); line-height: 1.1; }
+  .stat .lbl { font-size: 0.78rem; color: var(--muted); margin-top: 4px; }
+  table { width: 100%; border-collapse: collapse; font-size: 0.85rem; }
+  th, td { padding: 8px 10px; text-align: right; border-bottom: 1px solid var(--border); }
+  th:first-child, td:first-child { text-align: left; }
+  th { color: var(--muted); font-weight: 600; }
+  .barcell { position: relative; }
+  .bar {
+    display: inline-block;
+    height: 8px;
+    background: linear-gradient(90deg, var(--accent2), var(--accent));
+    border-radius: 4px;
+    vertical-align: middle;
+  }
+  .loc-name { font-weight: 600; color: var(--accent2); }
+  details { margin-top: 14px; }
+  summary { cursor: pointer; color: var(--muted); font-size: 0.85rem; }
+  .method { font-size: 0.8rem; color: var(--muted); line-height: 1.5; margin-top: 8px; }
+  .method code { background: var(--panel2); padding: 1px 5px; border-radius: 4px; color: var(--accent2); }
+  footer { text-align: center; color: var(--muted); font-size: 0.75rem; margin-top: 30px; }
+</style>
+</head>
+<body>
+<div class="wrap">
+  <h1>🌊 Pool-Verdunstungsrechner</h1>
+  <div class="sub">Berechnet die Wasserverdunstung offener Poolflächen (rückblickend) nach dem <b>Penman open-water</b>-Modell mit echten Wetterdaten von Open-Meteo.</div>
+
+  <div class="card">
+    <div class="grid">
+      <div>
+        <label>Pool-Länge (m)</label>
+        <input type="number" id="length" value="8" min="0.1" step="0.1">
+      </div>
+      <div>
+        <label>Pool-Breite (m)</label>
+        <input type="number" id="width" value="4" min="0.1" step="0.1">
+      </div>
+      <div>
+        <label>Wassertemp. (°C, optional)</label>
+        <input type="number" id="waterTemp" placeholder="Luft + 1°C" min="0" max="45" step="0.5">
+      </div>
+    </div>
+    <div style="margin-top:14px;">
+      <label>Standort (Stadt / Adresse)</label>
+      <input type="text" id="location" placeholder="z.B. Dessau, Berlin, 12.64,51.84 ...">
+      <div class="geo-hint" id="geoHint">Ort eingeben & Enter, oder Koordinaten als "lat,lon".</div>
+    </div>
+    <div class="grid" style="margin-top:14px;">
+      <div>
+        <label>Von</label>
+        <input type="date" id="startDate">
+      </div>
+      <div>
+        <label>Bis</label>
+        <input type="date" id="endDate">
+      </div>
+    </div>
+    <div class="row-check">
+      <input type="checkbox" id="covered">
+      <label for="covered">Pool ist abgedeckt (reduziert Verdunstung ~90%)</label>
+    </div>
+    <button id="calcBtn">Verdunstung berechnen</button>
+    <div id="status"></div>
+  </div>
+
+  <div class="card" id="results">
+    <div>Standort: <span class="loc-name" id="resLoc">–</span></div>
+    <div class="sub" id="resPeriod"></div>
+    <div class="summary">
+      <div class="stat">
+        <div class="big" id="statMmDay">–</div>
+        <div class="lbl">mm Wassersäule / Tag (Ø)</div>
+      </div>
+      <div class="stat">
+        <div class="big" id="statLDay">–</div>
+        <div class="lbl">Liter / Tag (Ø)</div>
+      </div>
+      <div class="stat">
+        <div class="big" id="statMmTotal">–</div>
+        <div class="lbl">mm gesamt (Zeitraum)</div>
+      </div>
+      <div class="stat">
+        <div class="big" id="statLTotal">–</div>
+        <div class="lbl">Liter gesamt (Zeitraum)</div>
+      </div>
+    </div>
+    <table>
+      <thead><tr><th>Datum</th><th>mm/Tag</th><th>Liter/Tag</th><th style="width:35%">&nbsp;</th></tr></thead>
+      <tbody id="tbody"></tbody>
+    </table>
+    <details>
+      <summary>Methodik & Annahmen</summary>
+      <div class="method">
+        Modell: <b>Penman (1948) open-water evaporation</b>, stündlich gerechnet und über den Tag summiert.<br>
+        E = (Δ·Rn + γ·Eₐ) / (Δ + γ), mit aerodynamischem Term
+        Eₐ = 6.43·(1 + 0.536·u₂)·(eₛ − eₐ) / λ.<br>
+        Eingangsdaten (stündlich, Open-Meteo Archive/ERA5): Lufttemperatur, rel. Luftfeuchte,
+        Windgeschwindigkeit (10m→2m umgerechnet), Globalstrahlung, Luftdruck.<br>
+        <code>Nettostrahlung Rn</code> ≈ 0.95·(1−α)·R_solar mit Wasser-Albedo α=0.06, minus nächtliche Ausstrahlung (grobe Schätzung).<br>
+        Abdeckung: Faktor 0.10 auf die Gesamtverdunstung.<br>
+        Liter = mm × Fläche (Länge×Breite). Werte sind physikalische Näherungen, keine Messung.
+      </div>
+    </details>
+  </div>
+
+  <footer>Daten: Open-Meteo (ERA5) · kein Tracking · 🪒 built by r4z0r</footer>
+</div>
+
+<script src="evaporation.js"></script>
+<script src="app.js"></script>
+</body>
+</html>
